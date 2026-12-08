@@ -169,6 +169,26 @@
       font-weight: 650;
     }
 
+    .variable-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin: 0 0 0.8rem;
+      align-items: center;
+    }
+
+    .variable-button.active {
+      border-color: #2d67a3;
+      background: #dcecff;
+      font-weight: 700;
+    }
+
+    .variable-controls label {
+      margin-right: 0.2rem;
+      color: #52616d;
+      font-weight: 650;
+    }
+
     @media (max-width: 850px) {
       body { padding: 0.6rem; }
       .dashboard { grid-template-columns: 1fr; }
@@ -179,8 +199,15 @@
 
 <body>
   <main>
-    <h1>Lappeenranta temperature forecast</h1>
-    <p class="subtitle">Two-metre temperature, 21 October 2026</p>
+    <h1 id="page-title">Lappeenranta temperature forecast</h1>
+    <p id="page-subtitle" class="subtitle">Two-metre temperature, 21 October 2026</p>
+
+    <div class="variable-controls" role="group" aria-label="Forecast variable">
+      <label>Display:</label>
+      <button class="variable-button active" type="button" data-variable="temperature">Temperature</button>
+      <button class="variable-button" type="button" data-variable="snow">Snow amount</button>
+      <button class="variable-button" type="button" data-variable="slipperiness">Slipperiness</button>
+    </div>
 
     <div class="dashboard">
       <section class="panel" aria-label="Temperature forecast map">
@@ -219,7 +246,39 @@
     const first_grid_row_is_north = true;
     const first_grid_column_is_west = true;
 
-    const FORECAST_FILE = "latest_forecast_data.json";
+    const VARIABLE_CONFIG = {
+      temperature: {
+        files: ["latest_forecast_temperature.json", "latest_forecast_data.json", "latest_temperature_data.json"],
+        title: "Lappeenranta temperature forecast",
+        subtitle: "Two-metre temperature, 21 October 2026",
+        tableHeading: "Temperature",
+        legendTitle: "Temperature at 2 m (°C)",
+        kelvin: true,
+        format: value => `${value.toFixed(1)} °C`,
+        hoverFormat: value => `${value.toFixed(2)} °C`
+      },
+      snow: {
+        files: ["latest_forecast_snow_liquid.json"],
+        title: "Lappeenranta snow forecast",
+        subtitle: "Snow liquid water, 21 October 2026",
+        tableHeading: "Snow liquid water",
+        legendTitle: "Snow liquid water",
+        kelvin: false,
+        format: value => `${value.toFixed(3)} m`,
+        hoverFormat: value => `${value.toFixed(3)} m`
+      },
+      slipperiness: {
+        files: ["latest_forecast_slipperiness.json"],
+        title: "Lappeenranta slipperiness forecast",
+        subtitle: "Road slipperiness, 21 October 2026",
+        tableHeading: "Slipperiness",
+        legendTitle: "Slipperiness",
+        kelvin: false,
+        format: value => value.toFixed(3),
+        hoverFormat: value => value.toFixed(3)
+      }
+    };
+
     const FORECAST_START_UTC = new Date("2026-10-21T06:00:00Z");
     const EXPECTED_SHAPE = [6, 150, 300];
     const FRAME_DURATION_MS = 1200;
@@ -251,6 +310,8 @@
       `${Lappeenranta_center_lat.toFixed(4)}° N, ${Lappeenranta_center_lon.toFixed(4)}° E`;
 
     let forecast = null;
+    let activeVariable = "temperature";
+    const forecastCache = new Map();
     let frameIndex = 0;
     let animationTimer = null;
     let overlay = null;
@@ -271,9 +332,11 @@
       });
     }
 
-    function celsiusValue(value) {
+    function displayValue(value) {
       if (value === null || !Number.isFinite(value)) return null;
-      return sourceWasKelvin ? value - 273.15 : value;
+      return activeVariable === "temperature" && sourceWasKelvin
+        ? value - 273.15
+        : value;
     }
 
     function validateAndPrepare(raw) {
@@ -298,7 +361,7 @@
       let actualMin = Infinity;
       let actualMax = -Infinity;
       for (const sourceValue of finiteValues) {
-        const value = celsiusValue(sourceValue);
+        const value = displayValue(sourceValue);
         if (value < actualMin) actualMin = value;
         if (value > actualMax) actualMax = value;
       }
@@ -359,7 +422,7 @@
         const sourceRow = first_grid_row_is_north ? displayRow : rows - 1 - displayRow;
         for (let displayColumn = 0; displayColumn < columns; displayColumn += 1) {
           const sourceColumn = first_grid_column_is_west ? displayColumn : columns - 1 - displayColumn;
-          const value = celsiusValue(frame[sourceRow][sourceColumn]);
+          const value = displayValue(frame[sourceRow][sourceColumn]);
           const pixel = (displayRow * columns + displayColumn) * 4;
 
           if (value === null) {
@@ -394,10 +457,10 @@
       };
     }
 
-    function temperatureAtLatLng(latlng, frame = frameIndex) {
+    function forecastValueAtLatLng(latlng, frame = frameIndex) {
       const indices = displayIndicesForLatLng(latlng);
       if (!indices) return null;
-      return celsiusValue(forecast[frame][indices.row][indices.column]);
+      return displayValue(forecast[frame][indices.row][indices.column]);
     }
 
     function updateTableSelection() {
@@ -440,14 +503,17 @@
     function fillCentreTable() {
       tableBody.replaceChildren();
       const centre = L.latLng(Lappeenranta_center_lat, Lappeenranta_center_lon);
+      const config = VARIABLE_CONFIG[activeVariable];
+
+      document.querySelector("th:last-child").textContent = config.tableHeading;
       forecast.forEach((_, index) => {
-        const value = temperatureAtLatLng(centre, index);
+        const value = forecastValueAtLatLng(centre, index);
         const row = document.createElement("tr");
         const timeCell = document.createElement("td");
-        const temperatureCell = document.createElement("td");
+        const valueCell = document.createElement("td");
         timeCell.textContent = timeLabel(index);
-        temperatureCell.textContent = value === null ? "—" : `${value.toFixed(1)} °C`;
-        row.append(timeCell, temperatureCell);
+        valueCell.textContent = value === null ? "—" : config.format(value);
+        row.append(timeCell, valueCell);
         row.addEventListener("click", () => {
           stopAnimation();
           showFrame(index);
@@ -456,18 +522,25 @@
       });
     }
 
-    function addLegend() {
-      const legend = L.control({ position: "bottomright" });
-      legend.onAdd = () => {
+    let legendControl = null;
+
+    function updateLegend() {
+      if (legendControl) {
+        map.removeControl(legendControl);
+        legendControl = null;
+      }
+
+      legendControl = L.control({ position: "bottomright" });
+      legendControl.onAdd = () => {
         const element = L.DomUtil.create("div", "legend");
         element.innerHTML = `
-          <strong>Temperature at 2 m (°C)</strong>
+          <strong>${VARIABLE_CONFIG[activeVariable].legendTitle}</strong>
           <div class="legend-gradient"></div>
           <div class="legend-labels"><span>${colourMin.toFixed(0)}</span><span>${colourMax.toFixed(0)}</span></div>
         `;
         return element;
       };
-      legend.addTo(map);
+      legendControl.addTo(map);
     }
 
     previousButton.addEventListener("click", () => { stopAnimation(); showFrame(frameIndex - 1); });
@@ -482,40 +555,75 @@
         hoverTooltip.remove();
         return;
       }
-      const value = temperatureAtLatLng(event.latlng);
-      const temperature = value === null ? "No data" : `${value.toFixed(2)} °C`;
+      const value = forecastValueAtLatLng(event.latlng);
+      const text = value === null ? "No data" : VARIABLE_CONFIG[activeVariable].hoverFormat(value);
       hoverTooltip
         .setLatLng(event.latlng)
-        .setContent(`<strong>${temperature}</strong><br>${event.latlng.lat.toFixed(5)}° N, ${event.latlng.lng.toFixed(5)}° E`);
+        .setContent(`<strong>${text}</strong><br>${event.latlng.lat.toFixed(5)}° N, ${event.latlng.lng.toFixed(5)}° E`);
       if (!map.hasLayer(hoverTooltip)) hoverTooltip.addTo(map);
     });
 
     map.getContainer().addEventListener("mouseleave", () => hoverTooltip.remove());
 
-    async function initialise() {
+    async function loadForecast(variableName) {
+      if (forecastCache.has(variableName)) return forecastCache.get(variableName);
+
+      const config = VARIABLE_CONFIG[variableName];
+      let lastError = null;
+
+      for (const fileName of config.files) {
+        try {
+          const response = await fetch(fileName, { cache: "no-store" });
+          if (!response.ok) throw new Error(`${fileName}: HTTP ${response.status}`);
+          const raw = await response.json();
+          forecastCache.set(variableName, raw);
+          return raw;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+
+      throw lastError || new Error(`No forecast file found for ${variableName}`);
+    }
+
+    async function switchVariable(variableName) {
+      stopAnimation();
+      activeVariable = variableName;
+
+      document.querySelectorAll(".variable-button").forEach(button => {
+        button.classList.toggle("active", button.dataset.variable === variableName);
+      });
+
+      const config = VARIABLE_CONFIG[variableName];
+      document.querySelector("#page-title").textContent = config.title;
+      document.querySelector("#page-subtitle").textContent = config.subtitle;
+      status.classList.remove("error");
+      status.textContent = `Loading ${config.tableHeading.toLowerCase()} data…`;
+
       try {
-        const response = await fetch(FORECAST_FILE, { cache: "no-store" });
-        if (!response.ok) throw new Error(`${FORECAST_FILE}: HTTP ${response.status}`);
-        forecast = validateAndPrepare(await response.json());
-        gridBounds = calculateGridBounds();
-        map.fitBounds(gridBounds, { padding: [15, 15] });
+        forecast = validateAndPrepare(await loadForecast(variableName));
+        frameIndex = 0;
         fillCentreTable();
-        addLegend();
+        updateLegend();
         showFrame(0);
-        // Start paused so the first frame is stable until the user presses Play.
-        playPauseButton.textContent = "Play";
-        status.textContent = `Loaded ${forecast.length} hourly fields (${sourceWasKelvin ? "Kelvin converted to °C" : "interpreted as °C"}).`;
+        status.textContent = `Loaded ${forecast.length} hourly fields`;
       } catch (error) {
-        stopAnimation();
-        previousButton.disabled = true;
-        nextButton.disabled = true;
-        playPauseButton.disabled = true;
-        slider.disabled = true;
+        forecast = null;
         frameLabel.textContent = "Forecast unavailable";
         status.classList.add("error");
-        status.textContent = `${error.message} Serve this folder over HTTP; fetch() will not work reliably from file://.`;
+        status.textContent = `${error.message}. Run the notebook export cell and serve this folder over HTTP.`;
         console.error(error);
       }
+    }
+
+    document.querySelectorAll(".variable-button").forEach(button => {
+      button.addEventListener("click", () => switchVariable(button.dataset.variable));
+    });
+
+    async function initialise() {
+      gridBounds = calculateGridBounds();
+      map.fitBounds(gridBounds, { padding: [15, 15] });
+      await switchVariable("temperature");
     }
 
     initialise();
