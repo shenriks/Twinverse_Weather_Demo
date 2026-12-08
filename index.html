@@ -280,7 +280,7 @@
     };
 
     const FORECAST_START_UTC = new Date("2026-10-21T06:00:00Z");
-    const EXPECTED_SHAPE = [6, 150, 300];
+    const DEFAULT_GRID_SHAPE = [150, 300];
     const FRAME_DURATION_MS = 1200;
 
     const map = L.map("map", { preferCanvas: true }).setView(
@@ -319,6 +319,8 @@
     let colourMin = 0;
     let colourMax = 1;
     let sourceWasKelvin = false;
+    let gridRows = DEFAULT_GRID_SHAPE[0];
+    let gridColumns = DEFAULT_GRID_SHAPE[1];
 
     function forecastTime(index) {
       return new Date(FORECAST_START_UTC.getTime() + index * 60 * 60 * 1000);
@@ -340,14 +342,23 @@
     }
 
     function validateAndPrepare(raw) {
-      const validShape = Array.isArray(raw)
-        && raw.length === EXPECTED_SHAPE[0]
-        && raw.every(frame => Array.isArray(frame)
-          && frame.length === EXPECTED_SHAPE[1]
-          && frame.every(row => Array.isArray(row) && row.length === EXPECTED_SHAPE[2]));
+      if (!Array.isArray(raw) || raw.length === 0) {
+        throw new Error("The forecast file does not contain an array of frames.");
+      }
+
+      if (!Array.isArray(raw[0]) || raw[0].length === 0 || !Array.isArray(raw[0][0])) {
+        throw new Error("Each forecast frame must be a two-dimensional array.");
+      }
+
+      gridRows = raw[0].length;
+      gridColumns = raw[0][0].length;
+
+      const validShape = raw.every(frame => Array.isArray(frame)
+        && frame.length === gridRows
+        && frame.every(row => Array.isArray(row) && row.length === gridColumns));
 
       if (!validShape) {
-        throw new Error(`Expected JSON shape ${EXPECTED_SHAPE.join(" × ")}.`);
+        throw new Error(`Inconsistent forecast shape: expected ${raw.length} frames of ${gridRows} × ${gridColumns}.`);
       }
 
       const finiteValues = raw.flat(2).filter(Number.isFinite);
@@ -373,8 +384,8 @@
     }
 
     function calculateGridBounds() {
-      const rows = EXPECTED_SHAPE[1];
-      const columns = EXPECTED_SHAPE[2];
+      const rows = gridRows;
+      const columns = gridColumns;
       const halfHeightMetres = rows * grid_resolution_metres / 2;
       const halfWidthMetres = columns * grid_resolution_metres / 2;
       const metresPerDegreeLat = 111320;
@@ -410,8 +421,8 @@
     }
 
     function frameAsDataUrl(frame) {
-      const rows = EXPECTED_SHAPE[1];
-      const columns = EXPECTED_SHAPE[2];
+      const rows = gridRows;
+      const columns = gridColumns;
       const canvas = document.createElement("canvas");
       canvas.width = columns;
       canvas.height = rows;
@@ -443,8 +454,8 @@
 
     function displayIndicesForLatLng(latlng) {
       if (!gridBounds.contains(latlng)) return null;
-      const rows = EXPECTED_SHAPE[1];
-      const columns = EXPECTED_SHAPE[2];
+      const rows = gridRows;
+      const columns = gridColumns;
       const west = gridBounds.getWest();
       const east = gridBounds.getEast();
       const south = gridBounds.getSouth();
@@ -602,6 +613,7 @@
 
       try {
         forecast = validateAndPrepare(await loadForecast(variableName));
+        slider.max = String(forecast.length - 1);
         frameIndex = 0;
         fillCentreTable();
         updateLegend();
