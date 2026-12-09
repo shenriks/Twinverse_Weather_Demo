@@ -293,10 +293,12 @@
         title: "Lappeenranta snow forecast",
         subtitle: "Snow liquid water, 21 October 2026",
         tableHeading: "Snow liquid water",
-        legendTitle: "Snow liquid water",
+        legendTitle: "Snow liquid water (kg/m²)",
         kelvin: false,
-        format: value => `${value.toFixed(3)} m`,
-        hoverFormat: value => `${value.toFixed(3)} m`
+        colourMin: 0,
+        colourMax: 0.00002,
+        format: value => `${value.toFixed(6)} kg/m²`,
+        hoverFormat: value => `${value.toFixed(8)} kg/m²`
       },
       slipperiness: {
         files: ["latest_forecast_slipperiness.json"],
@@ -408,9 +410,16 @@
         if (value < actualMin) actualMin = value;
         if (value > actualMax) actualMax = value;
       }
-      colourMin = Math.floor(actualMin);
-      colourMax = Math.ceil(actualMax);
-      if (colourMin === colourMax) colourMax = colourMin + 1;
+
+      const config = VARIABLE_CONFIG[activeVariable];
+      if (Number.isFinite(config.colourMin) && Number.isFinite(config.colourMax)) {
+        colourMin = config.colourMin;
+        colourMax = config.colourMax;
+      } else {
+        colourMin = Math.floor(actualMin);
+        colourMax = Math.ceil(actualMax);
+        if (colourMin === colourMax) colourMax = colourMin + 1;
+      }
 
       return raw;
     }
@@ -579,7 +588,10 @@
         element.innerHTML = `
           <strong>${VARIABLE_CONFIG[activeVariable].legendTitle}</strong>
           <div class="legend-gradient"></div>
-          <div class="legend-labels"><span>${colourMin.toFixed(0)}</span><span>${colourMax.toFixed(0)}</span></div>
+          <div class="legend-labels">
+            <span>${activeVariable === "snow" ? colourMin.toFixed(6) : colourMin.toFixed(0)}</span>
+            <span>${activeVariable === "snow" ? colourMax.toFixed(6) : colourMax.toFixed(0)}</span>
+          </div>
         `;
         return element;
       };
