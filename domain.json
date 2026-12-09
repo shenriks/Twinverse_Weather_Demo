@@ -1,0 +1,17 @@
+{
+  "nam_pgd_grid": {
+    "cgrid": "CONF PROJ"
+  },
+  "nam_conf_proj": {
+    "xlat0": 61.050298,
+    "xlon0": 28.179162
+  },
+  "nam_conf_proj_grid": {
+    "xlatcen": 61.050298,
+    "xloncen": 28.179162,
+    "nimax": 600,
+    "njmax": 300,
+    "xdx": 60.0,
+    "xdy": 60.0
+  }
+}

@@ -237,14 +237,45 @@
 
   <script>
     // -----------------------------------------------------------------------
-    // ADJUST THESE VALUES if the temperature grid is misplaced or reversed.
-    // The grid is assumed to be a north-up, unrotated 60 m Cartesian grid.
+    // Projection and grid settings are loaded from domain.json.
+    // The fallback values match the domain centre and 60 m grid spacing.
     // -----------------------------------------------------------------------
-    const Lappeenranta_center_lon = 28.1887;
-    const Lappeenranta_center_lat = 61.0583;
-    const grid_resolution_metres = 60;
+    let Lappeenranta_center_lon = 28.179162;
+    let Lappeenranta_center_lat = 61.050298;
+    let grid_resolution_metres = 60;
     const first_grid_row_is_north = false;
     const first_grid_column_is_west = true;
+
+    async function loadDomainSettings() {
+      try {
+        const response = await fetch("domain.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`domain.json: HTTP ${response.status}`);
+        const domain = await response.json();
+        const projection = domain.nam_conf_proj_grid || {};
+
+        Lappeenranta_center_lon = Number(projection.xloncen ?? domain.nam_conf_proj?.xlon0 ?? Lappeenranta_center_lon);
+        Lappeenranta_center_lat = Number(projection.xlatcen ?? domain.nam_conf_proj?.xlat0 ?? Lappeenranta_center_lat);
+        grid_resolution_metres = Number(projection.xdx || projection.xdy || grid_resolution_metres);
+
+        if (!Number.isFinite(Lappeenranta_center_lon)
+          || !Number.isFinite(Lappeenranta_center_lat)
+          || !Number.isFinite(grid_resolution_metres)
+          || grid_resolution_metres <= 0) {
+          throw new Error("domain.json contains invalid projection settings.");
+        }
+
+        status.textContent = `Loaded projection centre ${Lappeenranta_center_lat.toFixed(6)}, ${Lappeenranta_center_lon.toFixed(6)}`;
+        const configuredCentre = L.latLng(Lappeenranta_center_lat, Lappeenranta_center_lon);
+        centreMarker.setLatLng(configuredCentre);
+        map.setView(configuredCentre, 12);
+        document.querySelector("#centre-coordinates").textContent =
+          `${Lappeenranta_center_lat.toFixed(4)}° N, ${Lappeenranta_center_lon.toFixed(4)}° E`;
+      } catch (error) {
+        status.classList.add("error");
+        status.textContent = `Using fallback projection settings: ${error.message}`;
+        console.error(error);
+      }
+    }
 
     const VARIABLE_CONFIG = {
       temperature: {
@@ -614,6 +645,8 @@
 
       try {
         forecast = validateAndPrepare(await loadForecast(variableName));
+        gridBounds = calculateGridBounds();
+        map.fitBounds(gridBounds, { padding: [15, 15] });
         slider.max = String(forecast.length - 1);
         frameIndex = 0;
         fillCentreTable();
@@ -639,7 +672,7 @@
       await switchVariable("temperature");
     }
 
-    initialise();
+    loadDomainSettings().then(initialise);
   </script>
 </body>
 </html>
