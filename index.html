@@ -362,10 +362,11 @@
       }
 
       const finiteValues = raw.flat(2).filter(Number.isFinite);
-      if (!finiteValues.length) throw new Error("The forecast contains no finite temperature values.");
+      if (!finiteValues.length) throw new Error("The forecast contains no finite values.");
 
       const sample = finiteValues.slice(0, Math.min(finiteValues.length, 5000)).sort((a, b) => a - b);
-      sourceWasKelvin = sample[Math.floor(sample.length / 2)] > 100;
+      sourceWasKelvin = activeVariable === "temperature"
+        && sample[Math.floor(sample.length / 2)] > 100;
 
       // Avoid spreading all 270,000 values into Math.min/Math.max: some
       // browsers impose a much smaller function-argument limit.
