@@ -226,7 +226,7 @@
         <p id="centre-coordinates"></p>
         <table>
           <thead>
-            <tr><th>UTC+2 (Finnish time)</th><th>Temperature</th></tr>
+            <tr><th>Suomen aika</th><th>Temperature</th></tr>
           </thead>
           <tbody id="centre-table"></tbody>
         </table>
@@ -307,10 +307,37 @@
         tableHeading: "Slipperiness",
         legendTitle: "Slipperiness",
         kelvin: false,
-        format: value => value.toFixed(3),
-        hoverFormat: value => value.toFixed(3)
+        format: value => slipperinessLabel(value),
+        hoverFormat: value => slipperinessLabel(value)
       }
     };
+
+    const SLIPPERINESS_LABELS = {
+      [-1]: "Not determined",
+      0: "No slipperiness",
+      1: "Slipperiness",
+      2: "Ice on ground and snowfall",
+      3: "Ice on ground and rainfall",
+      4: "Water melting on ice",
+      5: "Hard-packed snow on ground and temperature around 0",
+      6: "Uneven slush and temperature around 0"
+    };
+
+    const SLIPPERINESS_COLORS = {
+      [-1]: [190, 190, 190],
+      0: [220, 220, 220],
+      1: [247, 179, 43],
+      2: [70, 104, 232],
+      3: [53, 185, 171],
+      4: [215, 25, 28],
+      5: [164, 221, 53],
+      6: [156, 89, 182]
+    };
+
+    function slipperinessLabel(value) {
+      const classification = Math.round(value);
+      return SLIPPERINESS_LABELS[classification] ?? "Not determined";
+    }
 
     let FORECAST_START_UTC = null;
     const DEFAULT_GRID_SHAPE = [150, 300];
@@ -411,6 +438,15 @@
     }
 
     function validateAndPrepare(raw) {
+      if (activeVariable === "slipperiness"
+        && Array.isArray(raw)
+        && raw.length > 0
+        && Array.isArray(raw[0])
+        && raw[0].length > 0
+        && !Array.isArray(raw[0][0])) {
+        raw = [raw];
+      }
+
       if (!Array.isArray(raw) || raw.length === 0) {
         throw new Error("The forecast file does not contain an array of frames.");
       }
@@ -487,6 +523,11 @@
     ];
 
     function colourFor(value) {
+      if (activeVariable === "slipperiness") {
+        const classification = Math.round(value);
+        return SLIPPERINESS_COLORS[classification] ?? SLIPPERINESS_COLORS[-1];
+      }
+
       const normalised = Math.max(0, Math.min(1, (value - colourMin) / (colourMax - colourMin)));
       const scaled = normalised * (colourStops.length - 1);
       const left = Math.min(Math.floor(scaled), colourStops.length - 2);
@@ -617,6 +658,8 @@
         map.removeControl(legendControl);
         legendControl = null;
       }
+
+      if (activeVariable === "slipperiness") return;
 
       legendControl = L.control({ position: "bottomright" });
       legendControl.onAdd = () => {
