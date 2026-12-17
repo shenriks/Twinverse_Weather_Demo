@@ -709,7 +709,9 @@
         return;
       }
       const value = forecastValueAtLatLng(event.latlng);
-      const text = value === null ? "No data on slipperiness" : VARIABLE_CONFIG[activeVariable].hoverFormat(value);
+      const text = value === null
+        ? (activeVariable === "slipperiness" ? "No data on slipperiness" : "No data")
+        : VARIABLE_CONFIG[activeVariable].hoverFormat(value);
       hoverTooltip
         .setLatLng(event.latlng)
         .setContent(`<strong>${text}</strong><br>${event.latlng.lat.toFixed(5)}° N, ${event.latlng.lng.toFixed(5)}° E`);
