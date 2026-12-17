@@ -615,6 +615,7 @@
         overlay.setUrl(imageUrl);
       }
       updateTableSelection();
+      refreshHoverTooltip();
     }
 
     function stopAnimation() {
@@ -703,22 +704,33 @@
 
     const hoverTooltip = L.tooltip({ sticky: true, direction: "top", opacity: 0.95 });
 
-    map.on("mousemove", event => {
-      if (!forecast || !gridBounds.contains(event.latlng)) {
+    let hoveredMapPosition = null;
+
+    function refreshHoverTooltip() {
+      if (!forecast || !hoveredMapPosition || !gridBounds.contains(hoveredMapPosition)) {
         hoverTooltip.remove();
         return;
       }
-      const value = forecastValueAtLatLng(event.latlng);
+
+      const value = forecastValueAtLatLng(hoveredMapPosition);
       const text = value === null
         ? (activeVariable === "slipperiness" ? "No data on slipperiness" : "No data")
         : VARIABLE_CONFIG[activeVariable].hoverFormat(value);
       hoverTooltip
-        .setLatLng(event.latlng)
-        .setContent(`<strong>${text}</strong><br>${event.latlng.lat.toFixed(5)}° N, ${event.latlng.lng.toFixed(5)}° E`);
+        .setLatLng(hoveredMapPosition)
+        .setContent(`<strong>${text}</strong><br>${hoveredMapPosition.lat.toFixed(5)}° N, ${hoveredMapPosition.lng.toFixed(5)}° E`);
       if (!map.hasLayer(hoverTooltip)) hoverTooltip.addTo(map);
+    }
+
+    map.on("mousemove", event => {
+      hoveredMapPosition = event.latlng;
+      refreshHoverTooltip();
     });
 
-    map.getContainer().addEventListener("mouseleave", () => hoverTooltip.remove());
+    map.getContainer().addEventListener("mouseleave", () => {
+      hoveredMapPosition = null;
+      hoverTooltip.remove();
+    });
 
     async function loadForecast(variableName) {
       if (forecastCache.has(variableName)) return forecastCache.get(variableName);
