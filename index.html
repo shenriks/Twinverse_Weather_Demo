@@ -313,8 +313,8 @@
     };
 
     const SLIPPERINESS_LABELS = {
-      [-1]: "No data",
-      0: "No slipperiness",
+      [-1]: "No data on slipperiness",
+      0: "No data on slipperiness",
       1: "Slipperiness",
       2: "Ice on ground and snowfall",
       3: "Ice on ground and rainfall",
@@ -336,7 +336,7 @@
 
     function slipperinessLabel(value) {
       const classification = Math.round(value);
-      return SLIPPERINESS_LABELS[classification] ?? "No data";
+      return SLIPPERINESS_LABELS[classification] ?? "No data on slipperiness";
     }
 
     let FORECAST_START_UTC = null;
@@ -664,7 +664,13 @@
         const element = L.DomUtil.create("div", "legend");
 
         if (activeVariable === "slipperiness") {
-          const entries = [-1, 0, 1, 2, 3, 4, 5, 6].map(index => {
+          const combinedEntry = `
+            <div style="display:flex;align-items:center;gap:6px;margin:3px 0">
+              <span style="width:14px;height:14px;flex:none;border:1px solid rgb(0 0 0 / 20%);background:linear-gradient(90deg,rgb(158 158 158) 50%,rgb(46 160 67) 50%)"></span>
+              <span>No data on slipperiness</span>
+            </div>`;
+
+          const entries = [1, 2, 3, 4, 5, 6].map(index => {
             const [red, green, blue] = SLIPPERINESS_COLORS[index];
             return `
               <div style="display:flex;align-items:center;gap:6px;margin:3px 0">
@@ -673,7 +679,7 @@
               </div>`;
           }).join("");
 
-          element.innerHTML = `<strong>Slipperiness</strong>${entries}`;
+          element.innerHTML = `<strong>Slipperiness</strong>${combinedEntry}${entries}`;
         } else {
           element.innerHTML = `
             <strong>${VARIABLE_CONFIG[activeVariable].legendTitle}</strong>
@@ -703,7 +709,7 @@
         return;
       }
       const value = forecastValueAtLatLng(event.latlng);
-      const text = value === null ? "No data" : VARIABLE_CONFIG[activeVariable].hoverFormat(value);
+      const text = value === null ? "No data on slipperiness" : VARIABLE_CONFIG[activeVariable].hoverFormat(value);
       hoverTooltip
         .setLatLng(event.latlng)
         .setContent(`<strong>${text}</strong><br>${event.latlng.lat.toFixed(5)}° N, ${event.latlng.lng.toFixed(5)}° E`);
