@@ -313,7 +313,7 @@
     };
 
     const SLIPPERINESS_LABELS = {
-      [-1]: "Not determined",
+      [-1]: "No data",
       0: "No slipperiness",
       1: "Slipperiness",
       2: "Ice on ground and snowfall",
@@ -324,19 +324,19 @@
     };
 
     const SLIPPERINESS_COLORS = {
-      [-1]: [190, 190, 190],
-      0: [220, 220, 220],
-      1: [247, 179, 43],
-      2: [70, 104, 232],
-      3: [53, 185, 171],
-      4: [215, 25, 28],
-      5: [164, 221, 53],
-      6: [156, 89, 182]
+      [-1]: [158, 158, 158],
+      0: [46, 160, 67],
+      1: [247, 148, 30],
+      2: [235, 64, 52],
+      3: [210, 45, 67],
+      4: [160, 32, 88],
+      5: [125, 40, 145],
+      6: [90, 50, 160]
     };
 
     function slipperinessLabel(value) {
       const classification = Math.round(value);
-      return SLIPPERINESS_LABELS[classification] ?? "Not determined";
+      return SLIPPERINESS_LABELS[classification] ?? "No data";
     }
 
     let FORECAST_START_UTC = null;
@@ -659,19 +659,32 @@
         legendControl = null;
       }
 
-      if (activeVariable === "slipperiness") return;
-
       legendControl = L.control({ position: "bottomright" });
       legendControl.onAdd = () => {
         const element = L.DomUtil.create("div", "legend");
-        element.innerHTML = `
-          <strong>${VARIABLE_CONFIG[activeVariable].legendTitle}</strong>
-          <div class="legend-gradient"></div>
-          <div class="legend-labels">
-            <span>${activeVariable === "snow" ? (colourMin * 100).toFixed(0) : colourMin.toFixed(0)}</span>
-            <span>${activeVariable === "snow" ? (colourMax * 100).toFixed(0) : colourMax.toFixed(0)}</span>
-          </div>
-        `;
+
+        if (activeVariable === "slipperiness") {
+          const entries = [-1, 0, 1, 2, 3, 4, 5, 6].map(index => {
+            const [red, green, blue] = SLIPPERINESS_COLORS[index];
+            return `
+              <div style="display:flex;align-items:center;gap:6px;margin:3px 0">
+                <span style="width:14px;height:14px;flex:none;border:1px solid rgb(0 0 0 / 20%);background:rgb(${red} ${green} ${blue})"></span>
+                <span>${SLIPPERINESS_LABELS[index]}</span>
+              </div>`;
+          }).join("");
+
+          element.innerHTML = `<strong>Slipperiness</strong>${entries}`;
+        } else {
+          element.innerHTML = `
+            <strong>${VARIABLE_CONFIG[activeVariable].legendTitle}</strong>
+            <div class="legend-gradient"></div>
+            <div class="legend-labels">
+              <span>${activeVariable === "snow" ? (colourMin * 100).toFixed(0) : colourMin.toFixed(0)}</span>
+              <span>${activeVariable === "snow" ? (colourMax * 100).toFixed(0) : colourMax.toFixed(0)}</span>
+            </div>
+          `;
+        }
+
         return element;
       };
       legendControl.addTo(map);
