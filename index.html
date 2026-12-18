@@ -207,16 +207,9 @@
     }
 
     .prototype-disclaimer {
-      position: absolute;
-      top: 1.25rem;
-      right: 1.25rem;
-      z-index: 1200;
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-      color: #b31212;
-      font-weight: 750;
-      text-align: right;
+      margin-left: auto;
+      max-width: 55%;
+      font-size: 0.82rem;
     }
 
     .prototype-info {
@@ -283,18 +276,6 @@
 
 <body>
   <main>
-    <div class="prototype-disclaimer">
-      <span>Experimental research prototype</span>
-      <span class="prototype-info" tabindex="0" role="button" aria-label="More information">
-        i
-        <span class="prototype-info-text" role="tooltip">
-          <p>The displayed data is a simulated data based, and as of now is not compared to any observations</p>
-          <p>The displayed snow depth does not take into account snow removal.</p>
-          <p>The displayed slipperiness cases only take into account the cases discussed in the framework of the EU project TWINVERSE</p>
-        </span>
-      </span>
-    </div>
-
     <h1 id="page-title">Lappeenranta temperature forecast</h1>
     <p id="page-subtitle" class="subtitle">Loading forecast start time…</p>
 
@@ -303,6 +284,17 @@
       <button class="variable-button active" type="button" data-variable="temperature">Temperature</button>
       <button class="variable-button" type="button" data-variable="snow">Snow amount</button>
       <button class="variable-button" type="button" data-variable="slipperiness">Slipperiness</button>
+      <div class="prototype-disclaimer">
+        <span>Experimental research prototype</span>
+        <span class="prototype-info" tabindex="0" role="button" aria-label="More information">
+          i
+          <span class="prototype-info-text" role="tooltip">
+            <p>The displayed data is simulated data based on a forecast model, and as of now is not compared to any observations.</p>
+            <p>The displayed snow depth does not take into account snow removal.</p>
+            <p>The displayed slipperiness cases only take into account the cases discussed in the framework of the EU project TWINVERSE. As of now, the last two cases (hard-packed snow and uneven slush) are not available.</p>
+          </span>
+        </span>
+      </div>
     </div>
 
     <div class="dashboard">
