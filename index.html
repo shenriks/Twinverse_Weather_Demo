@@ -292,11 +292,11 @@
         files: ["latest_forecast_snow_depth.json"],
         title: "Lappeenranta snow forecast",
         subtitle: "Snow depth",
-        tableHeading: "Snow depth",
-        legendTitle: "Snow depth (cm)",
+        tableHeading: "Change in snow depth",
+        legendTitle: "Change in snow depth (cm)",
         kelvin: false,
-        colourMin: 0,
-        colourMax: 0.02,
+        colourMin: -0.05,
+        colourMax: 0.05,
         format: value => `${(value * 100).toFixed(1)} cm`,
         hoverFormat: value => `${(value * 100).toFixed(2)} cm`
       },
@@ -437,6 +437,13 @@
         : value;
     }
 
+    function snowChangeValue(totalValue, row, column, baseline = forecast?.[0]) {
+      if (!Number.isFinite(totalValue) || !baseline) return null;
+      const initialValue = baseline[row]?.[column];
+      if (!Number.isFinite(initialValue)) return null;
+      return totalValue - initialValue;
+    }
+
     function validateAndPrepare(raw) {
       if (activeVariable === "slipperiness"
         && Array.isArray(raw)
@@ -477,10 +484,25 @@
       // browsers impose a much smaller function-argument limit.
       let actualMin = Infinity;
       let actualMax = -Infinity;
-      for (const sourceValue of finiteValues) {
-        const value = displayValue(sourceValue);
-        if (value < actualMin) actualMin = value;
-        if (value > actualMax) actualMax = value;
+
+      if (activeVariable === "snow") {
+        for (let frameIndexValue = 0; frameIndexValue < raw.length; frameIndexValue += 1) {
+          for (let row = 0; row < gridRows; row += 1) {
+            for (let column = 0; column < gridColumns; column += 1) {
+              const change = snowChangeValue(raw[frameIndexValue][row][column], row, column, raw[0]);
+              if (change !== null) {
+                if (change < actualMin) actualMin = change;
+                if (change > actualMax) actualMax = change;
+              }
+            }
+          }
+        }
+      } else {
+        for (const sourceValue of finiteValues) {
+          const value = displayValue(sourceValue);
+          if (value < actualMin) actualMin = value;
+          if (value > actualMax) actualMax = value;
+        }
       }
 
       const config = VARIABLE_CONFIG[activeVariable];
@@ -551,7 +573,10 @@
         const sourceRow = first_grid_row_is_north ? displayRow : rows - 1 - displayRow;
         for (let displayColumn = 0; displayColumn < columns; displayColumn += 1) {
           const sourceColumn = first_grid_column_is_west ? displayColumn : columns - 1 - displayColumn;
-          const value = displayValue(frame[sourceRow][sourceColumn]);
+          const totalValue = displayValue(frame[sourceRow][sourceColumn]);
+          const value = activeVariable === "snow"
+            ? snowChangeValue(totalValue, sourceRow, sourceColumn)
+            : totalValue;
           const pixel = (displayRow * columns + displayColumn) * 4;
 
           if (value === null) {
@@ -590,6 +615,19 @@
       const indices = displayIndicesForLatLng(latlng);
       if (!indices) return null;
       return displayValue(forecast[frame][indices.row][indices.column]);
+    }
+
+    function rawForecastValueAtLatLng(latlng, frame = frameIndex) {
+      const indices = displayIndicesForLatLng(latlng);
+      if (!indices) return null;
+      return forecast[frame][indices.row][indices.column];
+    }
+
+    function snowChangeAtLatLng(latlng, frame = frameIndex) {
+      const indices = displayIndicesForLatLng(latlng);
+      if (!indices) return null;
+      const totalValue = forecast[frame][indices.row][indices.column];
+      return snowChangeValue(totalValue, indices.row, indices.column);
     }
 
     function updateTableSelection() {
@@ -632,18 +670,57 @@
 
     function fillCentreTable() {
       tableBody.replaceChildren();
+      const tableHead = document.querySelector("table thead tr");
+      tableHead.replaceChildren();
+
+      const timeHeading = document.createElement("th");
+      timeHeading.textContent = "Suomen aika";
+      tableHead.append(timeHeading);
+
       const centre = L.latLng(Lappeenranta_center_lat, Lappeenranta_center_lon);
       const config = VARIABLE_CONFIG[activeVariable];
 
-      document.querySelector("th:last-child").textContent = config.tableHeading;
+      if (activeVariable === "snow") {
+        const changeHeading = document.createElement("th");
+        changeHeading.textContent = "Change in snow depth";
+        const totalHeading = document.createElement("th");
+        totalHeading.textContent = "Total snow depth";
+        tableHead.append(changeHeading, totalHeading);
+      } else {
+        const valueHeading = document.createElement("th");
+        valueHeading.textContent = config.tableHeading;
+        tableHead.append(valueHeading);
+      }
+
       forecast.forEach((_, index) => {
-        const value = forecastValueAtLatLng(centre, index);
         const row = document.createElement("tr");
         const timeCell = document.createElement("td");
-        const valueCell = document.createElement("td");
         timeCell.textContent = timeLabel(index);
-        valueCell.textContent = value === null ? "—" : config.format(value);
-        row.append(timeCell, valueCell);
+        row.append(timeCell);
+
+        if (activeVariable === "snow") {
+          const indices = displayIndicesForLatLng(centre);
+          const totalValue = indices ? forecast[index][indices.row][indices.column] : null;
+          const changeValue = indices
+            ? snowChangeValue(totalValue, indices.row, indices.column)
+            : null;
+
+          const changeCell = document.createElement("td");
+          const totalCell = document.createElement("td");
+          changeCell.textContent = changeValue === null
+            ? "—"
+            : `${(changeValue * 100).toFixed(1)} cm`;
+          totalCell.textContent = totalValue === null || !Number.isFinite(totalValue)
+            ? "—"
+            : `${(totalValue * 100).toFixed(1)} cm`;
+          row.append(changeCell, totalCell);
+        } else {
+          const value = forecastValueAtLatLng(centre, index);
+          const valueCell = document.createElement("td");
+          valueCell.textContent = value === null ? "—" : config.format(value);
+          row.append(valueCell);
+        }
+
         row.addEventListener("click", () => {
           stopAnimation();
           showFrame(index);
@@ -712,13 +789,26 @@
         return;
       }
 
-      const value = forecastValueAtLatLng(hoveredMapPosition);
-      const text = value === null
-        ? (activeVariable === "slipperiness" ? "No data on slipperiness" : "No data")
-        : VARIABLE_CONFIG[activeVariable].hoverFormat(value);
+      let text;
+      if (activeVariable === "snow") {
+        const change = snowChangeAtLatLng(hoveredMapPosition);
+        const total = rawForecastValueAtLatLng(hoveredMapPosition);
+        if (change === null || total === null) {
+          text = "<strong>No data</strong>";
+        } else {
+          const changeText = `${change >= 0 ? "+" : ""}${(change * 100).toFixed(2)} cm`;
+          text = `<strong>Change: ${changeText}</strong><br><strong>Total: ${(total * 100).toFixed(2)} cm</strong>`;
+        }
+      } else {
+        const value = forecastValueAtLatLng(hoveredMapPosition);
+        text = value === null
+          ? `<strong>${activeVariable === "slipperiness" ? "No data on slipperiness" : "No data"}</strong>`
+          : `<strong>${VARIABLE_CONFIG[activeVariable].hoverFormat(value)}</strong>`;
+      }
+
       hoverTooltip
         .setLatLng(hoveredMapPosition)
-        .setContent(`<strong>${text}</strong><br>${hoveredMapPosition.lat.toFixed(5)}° N, ${hoveredMapPosition.lng.toFixed(5)}° E`);
+        .setContent(`${text}<br>${hoveredMapPosition.lat.toFixed(5)}° N, ${hoveredMapPosition.lng.toFixed(5)}° E`);
       if (!map.hasLayer(hoverTooltip)) hoverTooltip.addTo(map);
     }
 
