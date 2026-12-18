@@ -387,8 +387,8 @@
         kelvin: false,
         colourMin: -0.05,
         colourMax: 0.05,
-        format: value => `${(value * 100).toFixed(1)} cm`,
-        hoverFormat: value => `${(value * 100).toFixed(2)} cm`
+        format: value => `${(value * 100).toFixed(0)} cm`,
+        hoverFormat: value => `${(value * 100).toFixed(0)} cm`
       },
       slipperiness: {
         files: ["latest_forecast_slipperiness.json"],
@@ -810,10 +810,10 @@
           const totalCell = document.createElement("td");
           changeCell.textContent = changeValue === null
             ? "—"
-            : `${(changeValue * 100).toFixed(1)} cm`;
+            : `${(changeValue * 100).toFixed(0)} cm`;
           totalCell.textContent = totalValue === null || !Number.isFinite(totalValue)
             ? "—"
-            : `${(totalValue * 100).toFixed(1)} cm`;
+            : `${(totalValue * 100).toFixed(0)} cm`;
           row.append(changeCell, totalCell);
         } else {
           const value = forecastValueAtLatLng(centre, index);
@@ -897,8 +897,8 @@
         if (change === null || total === null) {
           text = "<strong>No data</strong>";
         } else {
-          const changeText = `${change >= 0 ? "+" : ""}${(change * 100).toFixed(2)} cm`;
-          text = `<strong>Change: ${changeText}</strong><br><strong>Total: ${(total * 100).toFixed(2)} cm</strong>`;
+          const changeText = `${change >= 0 ? "+" : ""}${(change * 100).toFixed(0)} cm`;
+          text = `<strong>Change: ${changeText}</strong><br><strong>Total: ${(total * 100).toFixed(0)} cm</strong>`;
         }
       } else {
         const value = forecastValueAtLatLng(hoveredMapPosition);
