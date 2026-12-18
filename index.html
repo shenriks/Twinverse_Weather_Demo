@@ -62,6 +62,7 @@
     }
 
     #map {
+      position: relative;
       width: 100%;
       height: clamp(390px, calc(100vh - 230px), 620px);
       background: #dce6eb;
@@ -189,6 +190,22 @@
       font-weight: 650;
     }
 
+    .map-loading {
+      position: absolute;
+      z-index: 1000;
+      inset: 0;
+      display: none;
+      place-items: center;
+      background: rgb(220 230 235 / 78%);
+      pointer-events: none;
+      color: #17212b;
+      font-weight: 700;
+    }
+
+    .map-loading.visible {
+      display: grid;
+    }
+
     @media (max-width: 850px) {
       body { padding: 0.6rem; }
       .dashboard { grid-template-columns: 1fr; }
@@ -211,7 +228,9 @@
 
     <div class="dashboard">
       <section class="panel" aria-label="Temperature forecast map">
-        <div id="map"></div>
+        <div id="map">
+          <div id="map-loading" class="map-loading" role="status" aria-live="polite">Loading forecast…</div>
+        </div>
         <div class="controls">
           <button id="previous" type="button" aria-label="Previous hour">&#9664;</button>
           <button id="play-pause" type="button">Play</button>
@@ -386,6 +405,17 @@
     const frameLabel = document.querySelector("#frame-label");
     const tableBody = document.querySelector("#centre-table");
     const status = document.querySelector("#status");
+    const mapLoading = document.querySelector("#map-loading");
+
+    function showMapLoading() {
+      mapLoading.classList.add("visible");
+      mapLoading.textContent = `Loading ${activeVariable === "snow" ? "snow depth" : activeVariable === "slipperiness" ? "slipperiness" : "temperature"} data…`;
+      frameLabel.textContent = "Loading forecast…";
+    }
+
+    function hideMapLoading() {
+      mapLoading.classList.remove("visible");
+    }
 
     document.querySelector("#centre-coordinates").textContent =
       `${Lappeenranta_center_lat.toFixed(4)}° N, ${Lappeenranta_center_lon.toFixed(4)}° E`;
@@ -858,6 +888,7 @@
       status.textContent = `Loading ${config.tableHeading.toLowerCase()} data…`;
 
       try {
+        showMapLoading();
         forecast = validateAndPrepare(await loadForecast(variableName));
         gridBounds = calculateGridBounds();
         map.fitBounds(gridBounds, { padding: [15, 15] });
@@ -873,6 +904,8 @@
         status.classList.add("error");
         status.textContent = `${error.message}. Run the notebook export cell and serve this folder over HTTP.`;
         console.error(error);
+      } finally {
+        hideMapLoading();
       }
     }
 
