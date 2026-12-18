@@ -206,8 +206,75 @@
       display: grid;
     }
 
+    .prototype-disclaimer {
+      position: absolute;
+      top: 1.25rem;
+      right: 1.25rem;
+      z-index: 1200;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      color: #b31212;
+      font-weight: 750;
+      text-align: right;
+    }
+
+    .prototype-info {
+      position: relative;
+      display: inline-flex;
+      width: 1.35rem;
+      height: 1.35rem;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #b31212;
+      border-radius: 50%;
+      background: white;
+      color: #b31212;
+      cursor: help;
+      font-family: serif;
+      font-size: 1rem;
+      line-height: 1;
+    }
+
+    .prototype-info-text {
+      position: absolute;
+      top: calc(100% + 0.55rem);
+      right: 0;
+      width: min(360px, calc(100vw - 2.5rem));
+      display: none;
+      padding: 0.75rem;
+      border: 1px solid #b7b7b7;
+      border-radius: 6px;
+      background: rgb(255 255 255 / 97%);
+      box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
+      color: #17212b;
+      font-weight: 450;
+      text-align: left;
+      line-height: 1.35;
+    }
+
+    .prototype-info-text p {
+      margin: 0 0 0.55rem;
+    }
+
+    .prototype-info-text p:last-child {
+      margin-bottom: 0;
+    }
+
+    .prototype-info:hover .prototype-info-text,
+    .prototype-info:focus .prototype-info-text,
+    .prototype-info:focus-within .prototype-info-text {
+      display: block;
+    }
+
     @media (max-width: 850px) {
       body { padding: 0.6rem; }
+      .prototype-disclaimer {
+        top: 0.6rem;
+        right: 0.6rem;
+        max-width: 55%;
+        font-size: 0.82rem;
+      }
       .dashboard { grid-template-columns: 1fr; }
       #map { height: clamp(360px, 58vh, 520px); }
     }
@@ -216,6 +283,18 @@
 
 <body>
   <main>
+    <div class="prototype-disclaimer">
+      <span>Experimental research prototype</span>
+      <span class="prototype-info" tabindex="0" role="button" aria-label="More information">
+        i
+        <span class="prototype-info-text" role="tooltip">
+          <p>The displayed data is a simulated data based, and as of now is not compared to any observations</p>
+          <p>The displayed snow depth does not take into account snow removal.</p>
+          <p>The displayed slipperiness cases only take into account the cases discussed in the framework of the EU project TWINVERSE</p>
+        </span>
+      </span>
+    </div>
+
     <h1 id="page-title">Lappeenranta temperature forecast</h1>
     <p id="page-subtitle" class="subtitle">Loading forecast start time…</p>
 
