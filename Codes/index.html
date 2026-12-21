@@ -1,0 +1,1007 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lappeenranta temperature forecast</title>
+
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  >
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #17212b;
+      background: #f3f6f8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1.25rem;
+    }
+
+    main {
+      max-width: 1450px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: clamp(1.35rem, 2.5vw, 2rem);
+    }
+
+    .subtitle {
+      margin: 0 0 1rem;
+      color: #52616d;
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr);
+      gap: 1rem;
+      align-items: start;
+    }
+
+    .panel {
+      overflow: hidden;
+      border: 1px solid #d7dee3;
+      border-radius: 10px;
+      background: white;
+      box-shadow: 0 2px 10px rgb(0 0 0 / 6%);
+    }
+
+    #map {
+      position: relative;
+      width: 100%;
+      height: clamp(390px, calc(100vh - 230px), 620px);
+      background: #dce6eb;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      align-items: center;
+      padding: 0.75rem;
+      border-top: 1px solid #d7dee3;
+    }
+
+    button {
+      min-width: 2.5rem;
+      padding: 0.45rem 0.7rem;
+      border: 1px solid #a9b7c0;
+      border-radius: 6px;
+      background: #f7fafb;
+      color: inherit;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    button:hover { background: #eaf1f4; }
+    button:disabled { cursor: not-allowed; opacity: 0.45; }
+
+    #time-slider {
+      flex: 1 1 180px;
+      min-width: 130px;
+    }
+
+    #frame-label {
+      min-width: 205px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 650;
+    }
+
+    .side-panel {
+      padding: 1rem;
+    }
+
+    .side-panel h2 {
+      margin: 0 0 0.3rem;
+      font-size: 1.1rem;
+    }
+
+    .side-panel p {
+      margin: 0 0 0.8rem;
+      color: #60717c;
+      font-size: 0.9rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th, td {
+      padding: 0.55rem 0.4rem;
+      border-bottom: 1px solid #e3e8eb;
+      text-align: left;
+    }
+
+    th { color: #4f606b; font-size: 0.85rem; }
+    tr.active { background: #e8f3ff; font-weight: 650; }
+
+    .legend {
+      min-width: 210px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgb(255 255 255 / 92%);
+      box-shadow: 0 1px 5px rgb(0 0 0 / 30%);
+      line-height: 1.25;
+    }
+
+    .legend-gradient {
+      height: 10px;
+      margin: 5px 0 2px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, #30123b, #4668e8, #35b9ab, #a4dd35, #f7b32b, #d7191c);
+    }
+
+    .legend-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+    }
+
+    .temperature-overlay {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .status {
+      margin-top: 0.8rem;
+      color: #52616d;
+      font-size: 0.83rem;
+    }
+
+    .error {
+      color: #a11717;
+      font-weight: 650;
+    }
+
+    .variable-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin: 0 0 0.8rem;
+      align-items: center;
+    }
+
+    .variable-button.active {
+      border-color: #2d67a3;
+      background: #dcecff;
+      font-weight: 700;
+    }
+
+    .variable-controls label {
+      margin-right: 0.2rem;
+      color: #52616d;
+      font-weight: 650;
+    }
+
+    .map-loading {
+      position: absolute;
+      z-index: 1000;
+      inset: 0;
+      display: none;
+      place-items: center;
+      background: rgb(220 230 235 / 78%);
+      pointer-events: none;
+      color: #17212b;
+      font-weight: 700;
+    }
+
+    .map-loading.visible {
+      display: grid;
+    }
+
+    .prototype-disclaimer {
+      margin-left: auto;
+      max-width: 55%;
+      font-size: 0.82rem;
+    }
+
+    .prototype-info {
+      position: relative;
+      display: inline-flex;
+      width: 1.35rem;
+      height: 1.35rem;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #b31212;
+      border-radius: 50%;
+      background: white;
+      color: #b31212;
+      cursor: help;
+      font-family: serif;
+      font-size: 1rem;
+      line-height: 1;
+    }
+
+    .prototype-info-text {
+      position: absolute;
+      top: calc(100% + 0.55rem);
+      right: 0;
+      width: min(360px, calc(100vw - 2.5rem));
+      display: none;
+      padding: 0.75rem;
+      border: 1px solid #b7b7b7;
+      border-radius: 6px;
+      background: rgb(255 255 255 / 97%);
+      box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
+      color: #17212b;
+      font-weight: 450;
+      text-align: left;
+      line-height: 1.35;
+    }
+
+    .prototype-info-text p {
+      margin: 0 0 0.55rem;
+    }
+
+    .prototype-info-text p:last-child {
+      margin-bottom: 0;
+    }
+
+    .prototype-info:hover .prototype-info-text,
+    .prototype-info:focus .prototype-info-text,
+    .prototype-info:focus-within .prototype-info-text {
+      display: block;
+    }
+
+    @media (max-width: 850px) {
+      body { padding: 0.6rem; }
+      .prototype-disclaimer {
+        top: 0.6rem;
+        right: 0.6rem;
+        max-width: 55%;
+        font-size: 0.82rem;
+      }
+      .dashboard { grid-template-columns: 1fr; }
+      #map { height: clamp(360px, 58vh, 520px); }
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1 id="page-title">Lappeenranta temperature forecast</h1>
+    <p id="page-subtitle" class="subtitle">Loading forecast start time…</p>
+
+    <div class="variable-controls" role="group" aria-label="Forecast variable">
+      <label>Display:</label>
+      <button class="variable-button active" type="button" data-variable="temperature">Temperature</button>
+      <button class="variable-button" type="button" data-variable="snow">Snow amount</button>
+      <button class="variable-button" type="button" data-variable="slipperiness">Slipperiness</button>
+      <div class="prototype-disclaimer">
+        <span>Experimental research prototype</span>
+        <span class="prototype-info" tabindex="0" role="button" aria-label="More information">
+          i
+          <span class="prototype-info-text" role="tooltip">
+            <p>The displayed data is simulated data based on a forecast model, and as of now is not compared to any observations.</p>
+            <p>The displayed snow depth does not take into account snow removal.</p>
+            <p>The displayed slipperiness cases only take into account the cases discussed in the framework of the EU project TWINVERSE. As of now, the last two cases (hard-packed snow and uneven slush) are not available.</p>
+          </span>
+        </span>
+      </div>
+    </div>
+
+    <div class="dashboard">
+      <section class="panel" aria-label="Temperature forecast map">
+        <div id="map">
+          <div id="map-loading" class="map-loading" role="status" aria-live="polite">Loading forecast…</div>
+        </div>
+        <div class="controls">
+          <button id="previous" type="button" aria-label="Previous hour">&#9664;</button>
+          <button id="play-pause" type="button">Play</button>
+          <button id="next" type="button" aria-label="Next hour">&#9654;</button>
+          <input id="time-slider" type="range" min="0" max="5" step="1" value="0" aria-label="Forecast hour">
+          <span id="frame-label">Loading forecast…</span>
+        </div>
+      </section>
+
+      <aside class="panel side-panel">
+        <h2>Lappeenranta city centre</h2>
+        <p id="centre-coordinates"></p>
+        <table>
+          <thead>
+            <tr><th>Suomen aika</th><th>Temperature</th></tr>
+          </thead>
+          <tbody id="centre-table"></tbody>
+        </table>
+        <p id="status" class="status">Reading Data_repository forecast files…</p>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    // -----------------------------------------------------------------------
+    // Projection and grid settings are loaded from domain.json.
+    // The fallback values match the domain centre and 60 m grid spacing.
+    // -----------------------------------------------------------------------
+    let Lappeenranta_center_lon = 28.179162;
+    let Lappeenranta_center_lat = 61.050298;
+    let grid_resolution_metres = 60;
+    const first_grid_row_is_north = false;
+    const first_grid_column_is_west = true;
+
+    async function loadDomainSettings() {
+      try {
+        const response = await fetch("../Data_repository/domain.json", { cache: "no-store" });
+        if (!response.ok) throw new Error(`domain.json: HTTP ${response.status}`);
+        const domain = await response.json();
+        const projection = domain.nam_conf_proj_grid || {};
+
+        Lappeenranta_center_lon = Number(projection.xloncen ?? domain.nam_conf_proj?.xlon0 ?? Lappeenranta_center_lon);
+        Lappeenranta_center_lat = Number(projection.xlatcen ?? domain.nam_conf_proj?.xlat0 ?? Lappeenranta_center_lat);
+        grid_resolution_metres = Number(projection.xdx || projection.xdy || grid_resolution_metres);
+
+        if (!Number.isFinite(Lappeenranta_center_lon)
+          || !Number.isFinite(Lappeenranta_center_lat)
+          || !Number.isFinite(grid_resolution_metres)
+          || grid_resolution_metres <= 0) {
+          throw new Error("domain.json contains invalid projection settings.");
+        }
+
+        status.textContent = `Loaded projection centre ${Lappeenranta_center_lat.toFixed(6)}, ${Lappeenranta_center_lon.toFixed(6)}`;
+        const configuredCentre = L.latLng(Lappeenranta_center_lat, Lappeenranta_center_lon);
+        centreMarker.setLatLng(configuredCentre);
+        map.setView(configuredCentre, 12);
+        document.querySelector("#centre-coordinates").textContent =
+          `${Lappeenranta_center_lat.toFixed(4)}° N, ${Lappeenranta_center_lon.toFixed(4)}° E`;
+      } catch (error) {
+        status.classList.add("error");
+        status.textContent = `Using fallback projection settings: ${error.message}`;
+        console.error(error);
+      }
+    }
+
+    const VARIABLE_CONFIG = {
+      temperature: {
+        files: ["../Data_repository/latest_forecast_temperature.json"],
+        title: "Lappeenranta temperature forecast",
+        subtitle: "Two-metre temperature",
+        tableHeading: "Temperature",
+        legendTitle: "Temperature at 2 m (°C)",
+        kelvin: true,
+        format: value => `${value.toFixed(1)} °C`,
+        hoverFormat: value => `${value.toFixed(2)} °C`
+      },
+      snow: {
+        files: ["../Data_repository/latest_forecast_snow_depth.json"],
+        title: "Lappeenranta snow forecast",
+        subtitle: "Snow depth",
+        tableHeading: "Change in snow depth",
+        legendTitle: "Change in snow depth (cm)",
+        kelvin: false,
+        colourMin: -0.05,
+        colourMax: 0.05,
+        format: value => `${(value * 100).toFixed(0)} cm`,
+        hoverFormat: value => `${(value * 100).toFixed(0)} cm`
+      },
+      slipperiness: {
+        files: ["../Data_repository/latest_forecast_slipperiness.json"],
+        title: "Lappeenranta slipperiness forecast",
+        subtitle: "Road slipperiness",
+        tableHeading: "Slipperiness",
+        legendTitle: "Slipperiness",
+        kelvin: false,
+        format: value => slipperinessLabel(value),
+        hoverFormat: value => slipperinessLabel(value)
+      }
+    };
+
+    const SLIPPERINESS_LABELS = {
+      [-1]: "No data on slipperiness",
+      0: "No data on slipperiness",
+      1: "Slipperiness",
+      2: "Ice on ground and snowfall",
+      3: "Ice on ground and rainfall",
+      4: "Water melting on ice",
+      5: "Hard-packed snow on ground and temperature around 0",
+      6: "Uneven slush and temperature around 0"
+    };
+
+    const SLIPPERINESS_COLORS = {
+      [-1]: [158, 158, 158],
+      0: [158, 158, 158],
+      1: [247, 148, 30],
+      2: [235, 64, 52],
+      3: [210, 45, 67],
+      4: [160, 32, 88],
+      5: [125, 40, 145],
+      6: [90, 50, 160]
+    };
+
+    function slipperinessLabel(value) {
+      const classification = Math.round(value);
+      return SLIPPERINESS_LABELS[classification] ?? "No data on slipperiness";
+    }
+
+    let FORECAST_START_UTC = null;
+    const DEFAULT_GRID_SHAPE = [150, 300];
+    const FRAME_DURATION_MS = 1200;
+
+    async function loadCycleStartTime() {
+      try {
+        const response = await fetch("../Data_repository/cycle_start_time.txt", { cache: "no-store" });
+        if (!response.ok) throw new Error(`cycle_start_time.txt: HTTP ${response.status}`);
+        const text = (await response.text()).trim();
+
+        const match = /^([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})$/.exec(text);
+        if (!match) throw new Error(`Invalid cycle start time '${text}'`);
+
+        const [, year, month, day, hour] = match;
+        const start = new Date(`${year}-${month}-${day}T${hour}:00:00Z`);
+        if (Number.isNaN(start.getTime())
+          || start.toISOString() !== `${year}-${month}-${day}T${hour}:00:00.000Z`) {
+          throw new Error(`Invalid cycle start time '${text}'`);
+        }
+        FORECAST_START_UTC = start;
+      } catch (error) {
+        throw new Error(`Could not read cycle_start_time.txt: ${error.message}`);
+      }
+    }
+
+    const map = L.map("map", { preferCanvas: true }).setView(
+      [Lappeenranta_center_lat, Lappeenranta_center_lon],
+      12
+    );
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    const centreMarker = L.circleMarker(
+      [Lappeenranta_center_lat, Lappeenranta_center_lon],
+      { radius: 5, color: "#111", weight: 2, fillColor: "#fff", fillOpacity: 1 }
+    ).addTo(map).bindTooltip("Configured Lappeenranta centre");
+
+    const previousButton = document.querySelector("#previous");
+    const playPauseButton = document.querySelector("#play-pause");
+    const nextButton = document.querySelector("#next");
+    const slider = document.querySelector("#time-slider");
+    const frameLabel = document.querySelector("#frame-label");
+    const tableBody = document.querySelector("#centre-table");
+    const status = document.querySelector("#status");
+    const mapLoading = document.querySelector("#map-loading");
+
+    function showMapLoading() {
+      mapLoading.classList.add("visible");
+      mapLoading.textContent = `Loading ${activeVariable === "snow" ? "snow depth" : activeVariable === "slipperiness" ? "slipperiness" : "temperature"} data…`;
+      frameLabel.textContent = "Loading forecast…";
+    }
+
+    function hideMapLoading() {
+      mapLoading.classList.remove("visible");
+    }
+
+    document.querySelector("#centre-coordinates").textContent =
+      `${Lappeenranta_center_lat.toFixed(4)}° N, ${Lappeenranta_center_lon.toFixed(4)}° E`;
+
+    let forecast = null;
+    let activeVariable = "temperature";
+    const forecastCache = new Map();
+    let frameIndex = 0;
+    let animationTimer = null;
+    let overlay = null;
+    let gridBounds = null;
+    let colourMin = 0;
+    let colourMax = 1;
+    let sourceWasKelvin = false;
+    let gridRows = DEFAULT_GRID_SHAPE[0];
+    let gridColumns = DEFAULT_GRID_SHAPE[1];
+
+    function forecastTime(index) {
+      if (!FORECAST_START_UTC) return null;
+      return new Date(FORECAST_START_UTC.getTime() + index * 60 * 60 * 1000);
+    }
+
+    function dateLabel(index = 0) {
+      const date = forecastTime(index);
+      if (!date) return "";
+      return date.toLocaleDateString("fi-FI", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "Europe/Helsinki"
+      });
+    }
+
+    function timeLabel(index) {
+      const date = forecastTime(index);
+      if (!date) return "";
+      return date.toLocaleTimeString("fi-FI", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        timeZone: "Europe/Helsinki"
+      });
+    }
+
+    function displayValue(value) {
+      if (value === null || !Number.isFinite(value)) return null;
+      return activeVariable === "temperature" && sourceWasKelvin
+        ? value - 273.15
+        : value;
+    }
+
+    function snowChangeValue(totalValue, row, column, baseline = forecast?.[0]) {
+      if (!Number.isFinite(totalValue) || !baseline) return null;
+      const initialValue = baseline[row]?.[column];
+      if (!Number.isFinite(initialValue)) return null;
+      return totalValue - initialValue;
+    }
+
+    function validateAndPrepare(raw) {
+      if (activeVariable === "slipperiness"
+        && Array.isArray(raw)
+        && raw.length > 0
+        && Array.isArray(raw[0])
+        && raw[0].length > 0
+        && !Array.isArray(raw[0][0])) {
+        raw = [raw];
+      }
+
+      if (!Array.isArray(raw) || raw.length === 0) {
+        throw new Error("The forecast file does not contain an array of frames.");
+      }
+
+      if (!Array.isArray(raw[0]) || raw[0].length === 0 || !Array.isArray(raw[0][0])) {
+        throw new Error("Each forecast frame must be a two-dimensional array.");
+      }
+
+      gridRows = raw[0].length;
+      gridColumns = raw[0][0].length;
+
+      const validShape = raw.every(frame => Array.isArray(frame)
+        && frame.length === gridRows
+        && frame.every(row => Array.isArray(row) && row.length === gridColumns));
+
+      if (!validShape) {
+        throw new Error(`Inconsistent forecast shape: expected ${raw.length} frames of ${gridRows} × ${gridColumns}.`);
+      }
+
+      const finiteValues = raw.flat(2).filter(Number.isFinite);
+      if (!finiteValues.length) throw new Error("The forecast contains no finite values.");
+
+      const sample = finiteValues.slice(0, Math.min(finiteValues.length, 5000)).sort((a, b) => a - b);
+      sourceWasKelvin = activeVariable === "temperature"
+        && sample[Math.floor(sample.length / 2)] > 100;
+
+      // Avoid spreading all 270,000 values into Math.min/Math.max: some
+      // browsers impose a much smaller function-argument limit.
+      let actualMin = Infinity;
+      let actualMax = -Infinity;
+
+      if (activeVariable === "snow") {
+        for (let frameIndexValue = 0; frameIndexValue < raw.length; frameIndexValue += 1) {
+          for (let row = 0; row < gridRows; row += 1) {
+            for (let column = 0; column < gridColumns; column += 1) {
+              const change = snowChangeValue(raw[frameIndexValue][row][column], row, column, raw[0]);
+              if (change !== null) {
+                if (change < actualMin) actualMin = change;
+                if (change > actualMax) actualMax = change;
+              }
+            }
+          }
+        }
+      } else {
+        for (const sourceValue of finiteValues) {
+          const value = displayValue(sourceValue);
+          if (value < actualMin) actualMin = value;
+          if (value > actualMax) actualMax = value;
+        }
+      }
+
+      const config = VARIABLE_CONFIG[activeVariable];
+      if (Number.isFinite(config.colourMin) && Number.isFinite(config.colourMax)) {
+        colourMin = config.colourMin;
+        colourMax = config.colourMax;
+      } else {
+        colourMin = Math.floor(actualMin);
+        colourMax = Math.ceil(actualMax);
+        if (colourMin === colourMax) colourMax = colourMin + 1;
+      }
+
+      return raw;
+    }
+
+    function calculateGridBounds() {
+      const rows = gridRows;
+      const columns = gridColumns;
+      const halfHeightMetres = rows * grid_resolution_metres / 2;
+      const halfWidthMetres = columns * grid_resolution_metres / 2;
+      const metresPerDegreeLat = 111320;
+      const metresPerDegreeLon = metresPerDegreeLat * Math.cos(Lappeenranta_center_lat * Math.PI / 180);
+
+      const latHalfSpan = halfHeightMetres / metresPerDegreeLat;
+      const lonHalfSpan = halfWidthMetres / metresPerDegreeLon;
+      return L.latLngBounds(
+        [Lappeenranta_center_lat - latHalfSpan, Lappeenranta_center_lon - lonHalfSpan],
+        [Lappeenranta_center_lat + latHalfSpan, Lappeenranta_center_lon + lonHalfSpan]
+      );
+    }
+
+    // Six-stop perceptual-ish temperature ramp.
+    const colourStops = [
+      [48, 18, 59],
+      [70, 104, 232],
+      [53, 185, 171],
+      [164, 221, 53],
+      [247, 179, 43],
+      [215, 25, 28]
+    ];
+
+    function colourFor(value) {
+      if (activeVariable === "slipperiness") {
+        const classification = Math.round(value);
+        return SLIPPERINESS_COLORS[classification] ?? SLIPPERINESS_COLORS[-1];
+      }
+
+      const normalised = Math.max(0, Math.min(1, (value - colourMin) / (colourMax - colourMin)));
+      const scaled = normalised * (colourStops.length - 1);
+      const left = Math.min(Math.floor(scaled), colourStops.length - 2);
+      const fraction = scaled - left;
+      const rgb = colourStops[left].map((component, i) =>
+        Math.round(component + fraction * (colourStops[left + 1][i] - component))
+      );
+      return rgb;
+    }
+
+    function frameAsDataUrl(frame) {
+      const rows = gridRows;
+      const columns = gridColumns;
+      const canvas = document.createElement("canvas");
+      canvas.width = columns;
+      canvas.height = rows;
+      const context = canvas.getContext("2d");
+      const image = context.createImageData(columns, rows);
+
+      for (let displayRow = 0; displayRow < rows; displayRow += 1) {
+        const sourceRow = first_grid_row_is_north ? displayRow : rows - 1 - displayRow;
+        for (let displayColumn = 0; displayColumn < columns; displayRow += 1) {
+          const sourceColumn = first_grid_column_is_west ? displayColumn : columns - 1 - displayColumn;
+          const totalValue = displayValue(frame[sourceRow][sourceColumn]);
+          const value = activeVariable === "snow"
+            ? snowChangeValue(totalValue, sourceRow, sourceColumn)
+            : totalValue;
+          const pixel = (displayRow * columns + displayColumn) * 4;
+
+          if (value === null) {
+            image.data[pixel + 3] = 0;
+          } else {
+            const [red, green, blue] = colourFor(value);
+            image.data[pixel] = red;
+            image.data[pixel + 1] = green;
+            image.data[pixel + 2] = blue;
+            image.data[pixel + 3] = 185;
+          }
+        }
+      }
+
+      context.putImageData(image, 0, 0);
+      return canvas.toDataURL("image/png");
+    }
+
+    function displayIndicesForLatLng(latlng) {
+      if (!gridBounds.contains(latlng)) return null;
+      const rows = gridRows;
+      const columns = gridColumns;
+      const west = gridBounds.getWest();
+      const east = gridBounds.getEast();
+      const south = gridBounds.getSouth();
+      const north = gridBounds.getNorth();
+      const displayColumn = Math.min(columns - 1, Math.floor((latlng.lng - west) / (east - west) * columns));
+      const displayRow = Math.min(rows - 1, Math.floor((north - latlng.lat) / (north - south) * rows));
+      return {
+        row: first_grid_row_is_north ? displayRow : rows - 1 - displayRow,
+        column: first_grid_column_is_west ? displayColumn : columns - 1 - displayColumn
+      };
+    }
+
+    function forecastValueAtLatLng(latlng, frame = frameIndex) {
+      const indices = displayIndicesForLatLng(latlng);
+      if (!indices) return null;
+      return displayValue(forecast[frame][indices.row][indices.column]);
+    }
+
+    function rawForecastValueAtLatLng(latlng, frame = frameIndex) {
+      const indices = displayIndicesForLatLng(latlng);
+      if (!indices) return null;
+      return forecast[frame][indices.row][indices.column];
+    }
+
+    function snowChangeAtLatLng(latlng, frame = frameIndex) {
+      const indices = displayIndicesForLatLng(latlng);
+      if (!indices) return null;
+      const totalValue = forecast[frame][indices.row][indices.column];
+      return snowChangeValue(totalValue, indices.row, indices.column);
+    }
+
+    function updateTableSelection() {
+      tableBody.querySelectorAll("tr").forEach((row, index) => {
+        row.classList.toggle("active", index === frameIndex);
+      });
+    }
+
+    function showFrame(index) {
+      if (!forecast) return;
+      frameIndex = (index + forecast.length) % forecast.length;
+      slider.value = String(frameIndex);
+      frameLabel.textContent = `${dateLabel(frameIndex)} · ${timeLabel(frameIndex)}`;
+
+      const imageUrl = frameAsDataUrl(forecast[frameIndex]);
+      if (!overlay) {
+        overlay = L.imageOverlay(imageUrl, gridBounds, {
+          opacity: 0.82,
+          interactive: false,
+          className: "temperature-overlay"
+        }).addTo(map);
+      } else {
+        overlay.setUrl(imageUrl);
+      }
+      updateTableSelection();
+      refreshHoverTooltip();
+    }
+
+    function stopAnimation() {
+      if (animationTimer !== null) window.clearInterval(animationTimer);
+      animationTimer = null;
+      playPauseButton.textContent = "Play";
+    }
+
+    function startAnimation() {
+      stopAnimation();
+      playPauseButton.textContent = "Pause";
+      animationTimer = window.setInterval(() => showFrame(frameIndex + 1), FRAME_DURATION_MS);
+    }
+
+    function fillCentreTable() {
+      tableBody.replaceChildren();
+      const tableHead = document.querySelector("table thead tr");
+      tableHead.replaceChildren();
+
+      const timeHeading = document.createElement("th");
+      timeHeading.textContent = "Suomen aika";
+      tableHead.append(timeHeading);
+
+      const centre = L.latLng(Lappeenranta_center_lat, Lappeenranta_center_lon);
+      const config = VARIABLE_CONFIG[activeVariable];
+
+      if (activeVariable === "snow") {
+        const changeHeading = document.createElement("th");
+        changeHeading.textContent = "Change in snow depth";
+        const totalHeading = document.createElement("th");
+        totalHeading.textContent = "Total snow depth";
+        tableHead.append(changeHeading, totalHeading);
+      } else {
+        const valueHeading = document.createElement("th");
+        valueHeading.textContent = config.tableHeading;
+        tableHead.append(valueHeading);
+      }
+
+      forecast.forEach((_, index) => {
+        const row = document.createElement("tr");
+        const timeCell = document.createElement("td");
+        timeCell.textContent = timeLabel(index);
+        row.append(timeCell);
+
+        if (activeVariable === "snow") {
+          const indices = displayIndicesForLatLng(centre);
+          const totalValue = indices ? forecast[index][indices.row][indices.column] : null;
+          const changeValue = indices
+            ? snowChangeValue(totalValue, indices.row, indices.column)
+            : null;
+
+          const changeCell = document.createElement("td");
+          const totalCell = document.createElement("td");
+          changeCell.textContent = changeValue === null
+            ? "—"
+            : `${(changeValue * 100).toFixed(0)} cm`;
+          totalCell.textContent = totalValue === null || !Number.isFinite(totalValue)
+            ? "—"
+            : `${(totalValue * 100).toFixed(0)} cm`;
+          row.append(changeCell, totalCell);
+        } else {
+          const value = forecastValueAtLatLng(centre, index);
+          const valueCell = document.createElement("td");
+          valueCell.textContent = value === null ? "—" : config.format(value);
+          row.append(valueCell);
+        }
+
+        row.addEventListener("click", () => {
+          stopAnimation();
+          showFrame(index);
+        });
+        tableBody.append(row);
+      });
+    }
+
+    let legendControl = null;
+
+    function updateLegend() {
+      if (legendControl) {
+        map.removeControl(legendControl);
+        legendControl = null;
+      }
+
+      legendControl = L.control({ position: "bottomright" });
+      legendControl.onAdd = () => {
+        const element = L.DomUtil.create("div", "legend");
+
+        if (activeVariable === "slipperiness") {
+          const combinedEntry = `
+            <div style="display:flex;align-items:center;gap:6px;margin:3px 0">
+              <span style="width:14px;height:14px;flex:none;border:1px solid rgb(0 0 0 / 20%);background:rgb(158 158 158)"></span>
+              <span>No data on slipperiness</span>
+            </div>`;
+
+          const entries = [1, 2, 3, 4, 5, 6].map(index => {
+            const [red, green, blue] = SLIPPERINESS_COLORS[index];
+            return `
+              <div style="display:flex;align-items:center;gap:6px;margin:3px 0">
+                <span style="width:14px;height:14px;flex:none;border:1px solid rgb(0 0 0 / 20%);background:rgb(${red} ${green} ${blue})"></span>
+                <span>${SLIPPERINESS_LABELS[index]}</span>
+              </div>`;
+          }).join("");
+
+          element.innerHTML = `<strong>Slipperiness</strong>${combinedEntry}${entries}`;
+        } else {
+          element.innerHTML = `
+            <strong>${VARIABLE_CONFIG[activeVariable].legendTitle}</strong>
+            <div class="legend-gradient"></div>
+            <div class="legend-labels">
+              <span>${activeVariable === "snow" ? (colourMin * 100).toFixed(0) : colourMin.toFixed(0)}</span>
+              <span>${activeVariable === "snow" ? (colourMax * 100).toFixed(0) : colourMax.toFixed(0)}</span>
+            </div>
+          `;
+        }
+
+        return element;
+      };
+      legendControl.addTo(map);
+    }
+
+    previousButton.addEventListener("click", () => { stopAnimation(); showFrame(frameIndex - 1); });
+    nextButton.addEventListener("click", () => { stopAnimation(); showFrame(frameIndex + 1); });
+    playPauseButton.addEventListener("click", () => animationTimer === null ? startAnimation() : stopAnimation());
+    slider.addEventListener("input", event => { stopAnimation(); showFrame(Number(event.target.value)); });
+
+    const hoverTooltip = L.tooltip({ sticky: true, direction: "top", opacity: 0.95 });
+
+    let hoveredMapPosition = null;
+
+    function refreshHoverTooltip() {
+      if (!forecast || !hoveredMapPosition || !gridBounds.contains(hoveredMapPosition)) {
+        hoverTooltip.remove();
+        return;
+      }
+
+      let text;
+      if (activeVariable === "snow") {
+        const change = snowChangeAtLatLng(hoveredMapPosition);
+        const total = rawForecastValueAtLatLng(hoveredMapPosition);
+        if (change === null || total === null) {
+          text = "<strong>No data</strong>";
+        } else {
+          const changeText = `${change >= 0 ? "+" : ""}${(change * 100).toFixed(0)} cm`;
+          text = `<strong>Change: ${changeText}</strong><br><strong>Total: ${(total * 100).toFixed(0)} cm</strong>`;
+        }
+      } else {
+        const value = forecastValueAtLatLng(hoveredMapPosition);
+        text = value === null
+          ? `<strong>${activeVariable === "slipperiness" ? "No data on slipperiness" : "No data"}</strong>`
+          : `<strong>${VARIABLE_CONFIG[activeVariable].hoverFormat(value)}</strong>`;
+      }
+
+      hoverTooltip
+        .setLatLng(hoveredMapPosition)
+        .setContent(`${text}<br>${hoveredMapPosition.lat.toFixed(5)}° N, ${hoveredMapPosition.lng.toFixed(5)}° E`);
+      if (!map.hasLayer(hoverTooltip)) hoverTooltip.addTo(map);
+    }
+
+    map.on("mousemove", event => {
+      hoveredMapPosition = event.latlng;
+      refreshHoverTooltip();
+    });
+
+    map.getContainer().addEventListener("mouseleave", () => {
+      hoveredMapPosition = null;
+      hoverTooltip.remove();
+    });
+
+    async function loadForecast(variableName) {
+      if (forecastCache.has(variableName)) return forecastCache.get(variableName);
+
+      const config = VARIABLE_CONFIG[variableName];
+      let lastError = null;
+
+      for (const fileName of config.files) {
+        try {
+          const response = await fetch(fileName, { cache: "no-store" });
+          if (!response.ok) throw new Error(`${fileName}: HTTP ${response.status}`);
+          const raw = await response.json();
+          forecastCache.set(variableName, raw);
+          return raw;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+
+      throw lastError || new Error(`No forecast file found for ${variableName}`);
+    }
+
+    async function switchVariable(variableName) {
+      stopAnimation();
+      activeVariable = variableName;
+
+      document.querySelectorAll(".variable-button").forEach(button => {
+        button.classList.toggle("active", button.dataset.variable === variableName);
+      });
+
+      const config = VARIABLE_CONFIG[variableName];
+      document.querySelector("#page-title").textContent = config.title;
+      document.querySelector("#page-subtitle").textContent = `${config.subtitle}, ${dateLabel(0)}`;
+      status.classList.remove("error");
+      status.textContent = `Loading ${config.tableHeading.toLowerCase()} data…`;
+
+      try {
+        showMapLoading();
+        forecast = validateAndPrepare(await loadForecast(variableName));
+        gridBounds = calculateGridBounds();
+        map.fitBounds(gridBounds, { padding: [15, 15] });
+        slider.max = String(forecast.length - 1);
+        frameIndex = 0;
+        fillCentreTable();
+        updateLegend();
+        showFrame(0);
+        status.textContent = `Loaded ${forecast.length} hourly fields`;
+      } catch (error) {
+        forecast = null;
+        frameLabel.textContent = "Forecast unavailable";
+        status.classList.add("error");
+        status.textContent = `${error.message}. Run the notebook export cell and serve this folder over HTTP.`;
+        console.error(error);
+      } finally {
+        hideMapLoading();
+      }
+    }
+
+    document.querySelectorAll(".variable-button").forEach(button => {
+      button.addEventListener("click", () => switchVariable(button.dataset.variable));
+    });
+
+    async function initialise() {
+      gridBounds = calculateGridBounds();
+      map.fitBounds(gridBounds, { padding: [15, 15] });
+
+      try {
+        await loadCycleStartTime();
+      } catch (error) {
+        status.classList.add("error");
+        status.textContent = error.message;
+        frameLabel.textContent = "Forecast start time unavailable";
+        console.error(error);
+        return;
+      }
+
+      await switchVariable("temperature");
+    }
+
+    loadDomainSettings().then(initialise);
+  </script>
+</body>
+</html>
