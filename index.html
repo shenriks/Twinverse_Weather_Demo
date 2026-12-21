@@ -320,7 +320,7 @@
           </thead>
           <tbody id="centre-table"></tbody>
         </table>
-        <p id="status" class="status">Reading latest_forecast_data.json…</p>
+        <p id="status" class="status">Reading Data_repository forecast files…</p>
       </aside>
     </div>
   </main>
@@ -369,7 +369,7 @@
 
     const VARIABLE_CONFIG = {
       temperature: {
-        files: ["latest_forecast_temperature.json", "latest_forecast_data.json", "latest_temperature_data.json"],
+        files: ["Data_repository/latest_forecast_temperature.json"],
         title: "Lappeenranta temperature forecast",
         subtitle: "Two-metre temperature",
         tableHeading: "Temperature",
@@ -379,7 +379,7 @@
         hoverFormat: value => `${value.toFixed(2)} °C`
       },
       snow: {
-        files: ["latest_forecast_snow_depth.json"],
+        files: ["Data_repository/latest_forecast_snow_depth.json"],
         title: "Lappeenranta snow forecast",
         subtitle: "Snow depth",
         tableHeading: "Change in snow depth",
@@ -391,7 +391,7 @@
         hoverFormat: value => `${(value * 100).toFixed(0)} cm`
       },
       slipperiness: {
-        files: ["latest_forecast_slipperiness.json"],
+        files: ["Data_repository/latest_forecast_slipperiness.json"],
         title: "Lappeenranta slipperiness forecast",
         subtitle: "Road slipperiness",
         tableHeading: "Slipperiness",
@@ -435,7 +435,7 @@
 
     async function loadCycleStartTime() {
       try {
-        const response = await fetch("cycle_start_time.txt", { cache: "no-store" });
+        const response = await fetch("Data_repository/cycle_start_time.txt", { cache: "no-store" });
         if (!response.ok) throw new Error(`cycle_start_time.txt: HTTP ${response.status}`);
         const text = (await response.text()).trim();
 
@@ -672,7 +672,7 @@
 
       for (let displayRow = 0; displayRow < rows; displayRow += 1) {
         const sourceRow = first_grid_row_is_north ? displayRow : rows - 1 - displayRow;
-        for (let displayColumn = 0; displayColumn < columns; displayColumn += 1) {
+        for (let displayColumn = 0; displayColumn < columns; displayRow += 1) {
           const sourceColumn = first_grid_column_is_west ? displayColumn : columns - 1 - displayColumn;
           const totalValue = displayValue(frame[sourceRow][sourceColumn]);
           const value = activeVariable === "snow"
