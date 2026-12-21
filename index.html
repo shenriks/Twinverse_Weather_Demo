@@ -661,18 +661,31 @@
       return rgb;
     }
 
-    function frameAsDataUrl(frame) {
+    let frameCanvas = null;
+    let frameContext = null;
+    let frameImage = null;
+    const frameDataUrlCache = new Map();
+
+    function frameAsDataUrl(frameIndexValue) {
+      const cacheKey = `${activeVariable}:${frameIndexValue}`;
+      if (frameDataUrlCache.has(cacheKey)) {
+        return frameDataUrlCache.get(cacheKey);
+      }
+
       const rows = gridRows;
       const columns = gridColumns;
-      const canvas = document.createElement("canvas");
-      canvas.width = columns;
-      canvas.height = rows;
-      const context = canvas.getContext("2d");
-      const image = context.createImageData(columns, rows);
+      if (!frameCanvas || frameCanvas.width !== columns || frameCanvas.height !== rows) {
+        frameCanvas = document.createElement("canvas");
+        frameCanvas.width = columns;
+        frameCanvas.height = rows;
+        frameContext = frameCanvas.getContext("2d");
+        frameImage = frameContext.createImageData(columns, rows);
+      }
 
+      const frame = forecast[frameIndexValue];
       for (let displayRow = 0; displayRow < rows; displayRow += 1) {
         const sourceRow = first_grid_row_is_north ? displayRow : rows - 1 - displayRow;
-        for (let displayColumn = 0; displayColumn < columns; displayRow += 1) {
+        for (let displayColumn = 0; displayColumn < columns; displayColumn += 1) {
           const sourceColumn = first_grid_column_is_west ? displayColumn : columns - 1 - displayColumn;
           const totalValue = displayValue(frame[sourceRow][sourceColumn]);
           const value = activeVariable === "snow"
@@ -681,19 +694,21 @@
           const pixel = (displayRow * columns + displayColumn) * 4;
 
           if (value === null) {
-            image.data[pixel + 3] = 0;
+            frameImage.data[pixel + 3] = 0;
           } else {
             const [red, green, blue] = colourFor(value);
-            image.data[pixel] = red;
-            image.data[pixel + 1] = green;
-            image.data[pixel + 2] = blue;
-            image.data[pixel + 3] = 185;
+            frameImage.data[pixel] = red;
+            frameImage.data[pixel + 1] = green;
+            frameImage.data[pixel + 2] = blue;
+            frameImage.data[pixel + 3] = 185;
           }
         }
       }
 
-      context.putImageData(image, 0, 0);
-      return canvas.toDataURL("image/png");
+      frameContext.putImageData(frameImage, 0, 0);
+      const dataUrl = frameCanvas.toDataURL("image/png");
+      frameDataUrlCache.set(cacheKey, dataUrl);
+      return dataUrl;
     }
 
     function displayIndicesForLatLng(latlng) {
@@ -743,7 +758,7 @@
       slider.value = String(frameIndex);
       frameLabel.textContent = `${dateLabel(frameIndex)} · ${timeLabel(frameIndex)}`;
 
-      const imageUrl = frameAsDataUrl(forecast[frameIndex]);
+      const imageUrl = frameAsDataUrl(frameIndex);
       if (!overlay) {
         overlay = L.imageOverlay(imageUrl, gridBounds, {
           opacity: 0.82,
@@ -947,6 +962,7 @@
     async function switchVariable(variableName) {
       stopAnimation();
       activeVariable = variableName;
+      frameDataUrlCache.clear();
 
       document.querySelectorAll(".variable-button").forEach(button => {
         button.classList.toggle("active", button.dataset.variable === variableName);
