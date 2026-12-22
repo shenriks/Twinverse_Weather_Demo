@@ -2,7 +2,7 @@ This repository contains data generated with openSURFEX 9.0, which Finnish Meteo
 
 The data is updated every three hours, and is updated roughly at 02:50, 5:50, 8:50...
 
-The model is run in an orthogonal grid in Lambert confornal conic projection. LATLON_Lappeenranta.nc contains the latitudes (LAT) and longitudes (LON) for each grid cell (the middle point of each cell). The grid cell dimensions are 60 m x 60 m. At the time of writing (Dec 22, 2026) the domain contains 300x150 grid cells centered at 61.0503° N, 28.1792° E.  
+The model is run in an orthogonal grid in Lambert confornal conic projection. LATLON_Lappeenranta.nc contains the latitudes (LAT) and longitudes (LON) for each grid cell (the middle point of each cell). The grid cell dimensions are 60 m x 60 m. At the time of writing (Dec 22, 2026) the domain contains 600x300 grid cells centered at 61.0503° N, 28.1792° E.  
 
 The json files are for the GitHub page set up by FMI. The NetCDF files contain the singular variables in similar format to that of the SURFEX model output, only difference is that the model produces one file cointaining all the parameters for each hour.
 
