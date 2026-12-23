@@ -18,6 +18,6 @@ The temperature data file (latest_temperature_data.nc) and the snow depth data f
 Each of these is given index 2-6, while slipperiness (basically just ice on ground and nothing extra) is given index value 1. The script does give index value 0 for cases that do not contain any of these conditions and -1 for cases that are unclear, but at the testing phase we recommend that these two are combined to a case of "No data on slipperiness", as the model results are not yet verified in any way and it would be dangerous to give a clearence of slipperiness conditions without certainty.
 
 Model change log:
-23.12.2026 16.30: Changed  --rain-converter totalprec to --rain-converter none
-23.12.2026 19.23: Added rainfall threshold to slipperiness index, now 0.1 mm is required for the index 3
-23.12.2026 19.23: Forcing base is carried from previous cycle
+- 23.12.2026 16.30: Changed  --rain-converter totalprec to --rain-converter none
+- 23.12.2026 19.23: Added rainfall threshold to slipperiness index, now 0.1 mm is required for the index 3
+- 23.12.2026 19.23: Forcing base is carried from previous cycle
